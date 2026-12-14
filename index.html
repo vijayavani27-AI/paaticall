@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaatiCall · பாட்டிகால் — daily check-in prototype</title>
+<meta name="description" content="PaatiCall: a voice-first daily wellbeing check-in for elders living alone. Hackathon prototype (offline, synthetic data).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%9E%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">📞</span>
+    <div>
+      <h1 id="appTitle">PaatiCall</h1>
+      <p id="tagline" class="tagline"></p>
+    </div>
+  </div>
+  <div class="langs" role="group" aria-label="Language">
+    <button type="button" class="lang" data-action="lang" data-lang="en">English</button>
+    <button type="button" class="lang" data-action="lang" data-lang="ta">தமிழ்</button>
+  </div>
+</header>
+<div id="banner" class="banner" role="note"></div>
+<nav id="tabs" class="tabs" aria-label="Sections"></nav>
+<main id="app" tabindex="-1"></main>
+<footer id="footer" class="foot"></footer>
+
+<script src="js/i18n.js"></script>
+<script src="js/classify.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
