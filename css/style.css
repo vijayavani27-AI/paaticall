@@ -61,7 +61,15 @@ select,input[type=text],input[type=tel],input[type=time]{font:inherit;padding:.4
 .empty{color:var(--muted);font-style:italic}
 .msg-neighbour{border-left:6px solid var(--red)}.msg-family{border-left:6px solid var(--green)}
 .foot{text-align:center;color:var(--muted);font-size:.8rem;padding:1.2rem;border-top:1px solid var(--line)}
+.ai-panel{border-left:6px solid #5b3fa0;background:#f7f4fd;margin:.6rem 0}.ai-panel h3{font-size:1.05rem}
+.ai-panel progress{width:100%;height:.8rem}
+.ai-status.ready{color:var(--green);font-weight:600}.ai-status.error{color:var(--red)}.ai-status.loading{color:#5b3fa0;font-weight:600}
+.bubble small.engine{display:inline-block;margin-top:.2rem;padding:.05rem .45rem;border-radius:999px;background:#ece6fa;color:#4a2f8a;font-size:.75rem}
+.bubble small.engine-rules,.bubble small.engine-rules-safety{background:#f1ede4;color:#6a5a3a}
+.btn.mic{border-color:#5b3fa0;color:#5b3fa0}
+.summary{background:#faf6ee;border-radius:6px;padding:.5rem .7rem;margin:.2rem 0}.src{font-style:italic}
 @media (max-width:640px){
+  .keypad{flex-wrap:wrap}.key{flex:1}.btn.mic{flex-basis:100%}
   .tbl thead{display:none}.tbl tr{display:block;border-bottom:2px solid var(--line);padding:.4rem 0}.tbl td{display:block;border:0;padding:.15rem .6rem}
   .tbl td::before{content:attr(data-th) ": ";color:var(--muted);font-size:.8rem}
   .list .card{flex-direction:column;align-items:flex-start}

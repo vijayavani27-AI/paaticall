@@ -13,7 +13,10 @@
   /* answers: { q1, q2, q3, emergency } ; null/undefined means the call was not answered. */
   PC.computeStatus = function (answers) {
     if (!answers) return 'missed';
-    if (answers.q3 === 'yes' || answers.emergency) return 'red';
+    if (answers.emergency) return 'red';
+    // the AI grades health replies: a mild complaint (e.g. "kaal valikkudhu", leg pain) is amber, anything else is red
+    if (answers.q3 === 'yes' && answers.q3Severity === 'mild') return 'amber';
+    if (answers.q3 === 'yes') return 'red';
     if (answers.q1 !== 'yes' || answers.q2 !== 'yes' || answers.q3 !== 'no') return 'amber';
     return 'green';
   };

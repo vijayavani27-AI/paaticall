@@ -23,7 +23,10 @@
 
   function details(answers) {
     if (!answers) return '';
-    var parts = [t('med_' + answers.q1), t('meal_' + answers.q2), t('pain_' + answers.q3)];
+    var pain = t('pain_' + answers.q3);
+    if (answers.q3 === 'yes' && answers.q3Severity === 'mild') pain = t('pain_mild');
+    if (answers.q3 === 'yes' && answers.q3Symptom) pain += ' (' + PC.symptomName(answers.q3Symptom, PC.getLang()) + ')';
+    var parts = [t('med_' + answers.q1), t('meal_' + answers.q2), pain];
     if (answers.emergency) parts.push(t('flag_emergency'));
     return parts.join('; ');
   }
@@ -57,6 +60,7 @@
         '<p class="oneliner">' + esc(t('today')) + ': ' + esc(lineFor(e, call)) + '</p>' +
         '<h4>' + esc(t('last7')) + '</h4><ol class="strip">' + strip + '</ol>' +
         '<h4>' + esc(t('week_summary')) + '</h4>' + stats +
+        summaryBlock(e, td) +
         '<p class="meta ladder"><strong>' + esc(t('ladder')) + ':</strong> ' + esc(t('ladder_txt', { family: e.family.name || '-', neighbour: e.neighbour.name || '-' })) + '</p>' +
         '</article>';
     }).join('');
@@ -67,6 +71,39 @@
       '<div class="grid">' + cards + '</div>';
   }
 
+  function summaryBlock(e, td) {
+    var sm = PC.familySummary(e, state.calls, td, state.ui.lang);
+    return '<h4>' + esc(t('summary_title')) + '</h4><p class="summary">' + esc(sm.text) + '</p>' +
+      '<p class="meta src">' + esc(t('summary_label')) + (sm.usesAI ? ' ' + esc(t('summary_ai_note')) : '') + '</p>';
+  }
+
+  /* ---------- AI panel (model status, never blocks the keypad) ---------- */
+  function pct(x) { return Math.round((x || 0) * 100); }
+  function aiPanelHTML() {
+    var A = PC.AI, c = A.clf, h = '<h3>🧠 ' + esc(t('ai_title')) + '</h3>';
+    if (c.status === 'off') h += '<p>' + esc(t('ai_off', { model: A.EMBED_MODEL, mb: A.EMBED_MB })) + '</p><button type="button" class="btn primary" data-action="ai-on">' + esc(t('ai_on_btn')) + '</button>';
+    else if (c.status === 'loading' || c.status === 'indexing') {
+      var label = c.status === 'loading' ? t('ai_loading', { pct: pct(c.progress) }) + (c.totalMB ? ' (' + c.loadedMB + ' / ' + c.totalMB + ' MB)' : '') : t('ai_indexing', { pct: pct(c.progress) });
+      h += '<p class="ai-status loading">' + esc(label) + '</p><progress max="100" value="' + pct(c.progress) + '"></progress>';
+    }
+    else if (c.status === 'ready') h += '<p class="ai-status ready">✓ ' + esc(t('ai_ready', { model: A.EMBED_MODEL, s: ((c.loadMs || 0) / 1000).toFixed(1) })) + '</p>';
+    else h += '<p class="ai-status error">' + esc(t('ai_error', { err: c.error.slice(0, 120) })) + '</p><button type="button" class="btn" data-action="ai-on">' + esc(t('ai_retry')) + '</button>';
+    var asr = A.asr.status === 'loading' ? '<p class="meta">' + esc(t('asr_loading', { pct: pct(A.asr.progress), model: A.asr.model || '' })) + '</p><progress max="100" value="' + pct(A.asr.progress) + '"></progress>' : '';
+    var opt = function (v, k, dis) { return '<option value="' + v + '"' + (state.ui.mic === v ? ' selected' : '') + (dis ? ' disabled' : '') + '>' + esc(t(k)) + '</option>'; };
+    h += '<div class="row"><label for="micEngine">' + esc(t('mic_engine')) + '</label><select id="micEngine">' + opt('auto', 'mic_auto') + opt('web', 'mic_web', !A.hasWebSpeech) + opt('whisper', 'mic_whisper') + opt('whisper-small', 'mic_whisper_small') + '</select></div>' + asr;
+    return h + '<p class="meta">' + esc(t('ai_keypad_note')) + '</p>';
+  }
+  function paintAI() { var p = $('aiPanel'); if (p) p.innerHTML = aiPanelHTML(); }
+  PC.AI.onChange(paintAI);
+  function setMicStatus(msg) { var m = $('micStatus'); if (m) m.textContent = msg || ''; }
+  function engineNote(m) {
+    if (!m || !m.engine || m.engine === 'keypad') return '';
+    var s = (m.via ? t('eng_' + m.via) + ' → ' : '') + t('eng_' + m.engine);
+    if (m.engine === 'ai' && m.conf != null) s += ' · ' + t('conf') + ' ' + pct(m.conf) + '%';
+    if (m.note) s += ' · ' + t(m.note);
+    return s;
+  }
+
   function viewCall() {
     var opts = state.elders.map(function (e) { return '<option value="' + esc(e.id) + '"' + (sim && sim.elderId === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>'; }).join('');
     var head = '<h2>' + esc(t('call_title')) + '</h2><p class="note">' + esc(t('call_intro')) + '</p>';
@@ -75,6 +112,7 @@
       '<button type="button" class="btn primary" data-action="start">' + esc(t('start_call')) + '</button>' +
       '<button type="button" class="btn" data-action="noanswer">' + esc(t('no_answer')) + '</button></div>' +
       '<label class="check"><input type="checkbox" id="speak"' + (sim && sim.speak ? ' checked' : '') + '> ' + esc(t('speak')) + '</label>';
+    pick = '<div id="aiPanel" class="card ai-panel" aria-live="polite">' + aiPanelHTML() + '</div>' + pick;
     if (!sim) return head + pick;
     var elder = elderById(sim.elderId), L = elder.lang;
     var phone = '<div class="phone" aria-live="polite"><div class="phone-bar">📞 ' + esc(elder.name) + ' · ' + esc(elder.phone) + ' · ' + esc(L === 'ta' ? t('lang_ta') : t('lang_en')) + '</div><div class="bubbles">';
@@ -82,7 +120,12 @@
     for (var i = 0; i < sim.log.length; i++) {
       var g = sim.log[i];
       if (g.kind === 'q') phone += '<div class="bubble bot"><small>' + esc(t('q_label', null, L)) + ' ' + g.n + '</small> ' + esc(t(g.qid, null, L)) + '</div>';
-      else if (g.kind === 'a') phone += '<div class="bubble user">' + esc(g.text) + ' <small>→ ' + esc(t('heard') + ': ' + t('ans_' + g.value)) + (g.emergency ? ' ⚠ ' + esc(t('flag_emergency')) : '') + '</small></div>';
+      else if (g.kind === 'a') {
+        var m = g.m || {}, sev = m.sev && m.sev !== 'none' && m.sev !== 'unclear' && g.value === 'yes' ? ' · ' + t('sev_' + m.sev) + (m.sym ? ' (' + PC.symptomName(m.sym, PC.getLang()) + ')' : '') : '';
+        var en = engineNote(m);
+        phone += '<div class="bubble user">' + esc(g.text) + ' <small>→ ' + esc(t('heard') + ': ' + t('ans_' + g.value) + sev) + (g.emergency ? ' ⚠ ' + esc(t('flag_emergency')) : '') + '</small>' +
+          (en ? '<small class="engine engine-' + esc(m.engine) + '">' + esc(en) + '</small>' : '') + '</div>';
+      }
       else if (g.kind === 'retry') phone += '<div class="bubble bot">' + esc(t('retry', null, L)) + '</div>';
     }
     if (sim.done) {
@@ -94,7 +137,9 @@
     }
     phone += '</div></div>';
     var controls = '<div class="keypad"><button type="button" class="btn key" data-action="key" data-v="yes">' + esc(t('press1', null, L)) + '</button>' +
-      '<button type="button" class="btn key" data-action="key" data-v="no">' + esc(t('press2', null, L)) + '</button></div>' +
+      '<button type="button" class="btn key" data-action="key" data-v="no">' + esc(t('press2', null, L)) + '</button>' +
+      '<button type="button" class="btn mic" data-action="mic">' + esc(sim.listening ? t('mic_stop') : t('mic_btn')) + '</button></div>' +
+      '<p id="micStatus" class="meta" aria-live="polite">' + esc(sim.status || '') + '</p>' +
       '<form id="replyForm" class="row" autocomplete="off"><label for="reply">' + esc(t('or_type')) + '</label>' +
       '<input id="reply" type="text" placeholder="' + esc(t('reply_ph')) + '"><button class="btn" type="submit">' + esc(t('send_reply')) + '</button></form>';
     return head + pick + phone + controls;
@@ -177,6 +222,8 @@
     try {
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text); u.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
+      var v = PC.AI.voiceFor(lang); if (v) u.voice = v;
+      u.rate = 0.9;
       window.speechSynthesis.speak(u);
     } catch (e) { /* voice not available: text is still shown */ }
   }
@@ -197,29 +244,70 @@
     save(); speak(t('bye', null, e.lang), e.lang);
     render();
   }
-  function answer(value, text, emergency) {
+  function answer(value, text, emergency, m) {
     var qid = QS[sim.qi];
-    sim.answers[qid] = value;
+    m = m || { engine: 'keypad' };
+    sim.answers[qid] = value; sim.status = '';
     if (emergency) sim.emergency = true;
-    sim.log.push({ kind: 'a', text: text, value: value, emergency: emergency });
+    (sim.meta = sim.meta || {})[qid] = m;
+    sim.log.push({ kind: 'a', text: text, value: value, emergency: emergency, m: m });
     sim.qi++; sim.tries = 0;
     if (sim.qi >= QS.length) {
-      finishCall({ q1: sim.answers.q1, q2: sim.answers.q2, q3: sim.answers.q3, emergency: sim.emergency });
+      var fin = { q1: sim.answers.q1, q2: sim.answers.q2, q3: sim.answers.q3, emergency: sim.emergency };
+      var m3 = sim.meta.q3 || {};
+      if (fin.q3 === 'yes' && m3.sev && m3.sev !== 'unclear') fin.q3Severity = m3.sev;
+      if (fin.q3 === 'yes' && m3.sym) fin.q3Symptom = m3.sym;
+      fin.engines = { q1: (sim.meta.q1 || {}).engine, q2: (sim.meta.q2 || {}).engine, q3: m3.engine };
+      finishCall(fin);
       return;
     }
     sim.log.push({ kind: 'q', n: sim.qi + 1, qid: QS[sim.qi] });
     var e = elderById(sim.elderId); speak(t(QS[sim.qi], null, e.lang), e.lang);
     render();
   }
-  function typedReply(text) {
-    var res = PC.classify(QS[sim.qi], text);
-    if (res.value === 'unclear' && sim.tries < 1 && !res.emergency) {
-      sim.tries++;
-      sim.log.push({ kind: 'a', text: text, value: 'unclear', emergency: false });
-      sim.log.push({ kind: 'retry' });
-      render(); return;
-    }
-    answer(res.value, text, res.emergency);
+  function metaOf(d, via) {
+    return { engine: d.engine, conf: d.confidence, sev: d.severity, sym: d.symptom, via: via || null, note: !PC.AI.classifier && state.ui.ai && d.engine === 'rules' ? 'ai_wait_rules' : null };
+  }
+  function typedReply(text, via) {
+    var s = sim, qi = s.qi, qid = QS[qi];
+    if (s.busy) return;
+    s.busy = true; setMicStatus(t('thinking'));
+    PC.AI.understand(qid, text).then(function (d) {
+      s.busy = false;
+      if (sim !== s || s.done || s.qi !== qi) return;      // keypad was used meanwhile
+      var m = metaOf(d, via);
+      if (d.value === 'unclear' && s.tries < 1 && !d.emergency) {
+        s.tries++; s.status = '';
+        s.log.push({ kind: 'a', text: text, value: 'unclear', emergency: false, m: m });
+        s.log.push({ kind: 'retry' });
+        var e = elderById(s.elderId); speak(t('retry', null, e.lang), e.lang);
+        render(); return;
+      }
+      answer(d.value, text, d.emergency, m);
+    });
+  }
+  /* microphone: Web Speech API, or Whisper in the browser */
+  function micAnswer() {
+    var s = sim, e = elderById(s.elderId), A = PC.AI;
+    if (s.listening) { if (A.stopListening) A.stopListening(); return; }
+    var mode = state.ui.mic || 'auto';
+    var useWeb = A.hasWebSpeech && mode !== 'whisper' && mode !== 'whisper-small';
+    A.setWhisperSize(mode === 'whisper-small' ? 'small' : 'base');
+    if (!useWeb && !A.hasMic) { s.status = t('mic_none'); render(); return; }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    s.listening = true; s.status = t('mic_listening'); render();
+    var p = useWeb ? A.listenWebSpeech(e.lang) : A.recordAndTranscribe(e.lang, 7000);
+    A.onRecordingStopped = function () { if (sim === s) { s.status = t('mic_transcribing'); setMicStatus(s.status); } };
+    p.then(function (r) {
+      s.listening = false;
+      if (sim !== s || s.done) return;
+      if (!r.text) throw new Error('no-speech');
+      s.status = ''; typedReply(r.text, r.engine);
+    }).catch(function (err) {
+      s.listening = false;
+      if (sim !== s) return;
+      s.status = t('mic_err', { err: String(err && err.message || err).slice(0, 60) }); render();
+    });
   }
   function noAnswer() {
     var sel = $('simElder'), id = sel ? sel.value : null; if (!id) return;
@@ -239,7 +327,9 @@
     else if (a === 'lang') { state.ui.lang = b.getAttribute('data-lang'); PC.setLang(state.ui.lang); save(); render(); }
     else if (a === 'start') startCall();
     else if (a === 'noanswer') noAnswer();
-    else if (a === 'key' && sim && !sim.done) answer(b.getAttribute('data-v'), b.getAttribute('data-v') === 'yes' ? '1' : '2', false);
+    else if (a === 'key' && sim && !sim.done) answer(b.getAttribute('data-v'), b.getAttribute('data-v') === 'yes' ? '1' : '2', false, { engine: 'keypad' });
+    else if (a === 'mic' && sim && !sim.done) micAnswer();
+    else if (a === 'ai-on') { state.ui.ai = true; save(); PC.AI.loadClassifier().catch(function () { /* shown in panel */ }); }
     else if (a === 'remove') {
       if (!window.confirm(t('confirm_remove'))) return;
       var id = b.getAttribute('data-id');
@@ -280,8 +370,11 @@
   });
   document.addEventListener('change', function (ev) {
     if (ev.target.id === 'speak' && sim) sim.speak = ev.target.checked;
+    if (ev.target.id === 'micEngine') { state.ui.mic = ev.target.value; save(); }
   });
 
   render();
-  window.PaatiCallApp = { getState: function () { return state; } };
+  // AI was turned on before: load it again in the background (comes from the browser cache after the first time)
+  if (state.ui.ai) PC.AI.loadClassifier().catch(function () { /* shown in panel */ });
+  window.PaatiCallApp = { getState: function () { return state; }, AI: PC.AI };
 })();
