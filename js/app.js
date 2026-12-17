@@ -25,7 +25,7 @@
     if (!answers) return '';
     var pain = t('pain_' + answers.q3);
     if (answers.q3 === 'yes' && answers.q3Severity === 'mild') pain = t('pain_mild');
-    if (answers.q3 === 'yes' && answers.q3Symptom) pain += ' (' + PC.symptomName(answers.q3Symptom, PC.getLang()) + ')';
+    if (answers.q3 === 'yes' && answers.q3Symptom) pain = t(answers.q3Severity === 'mild' ? 'pain_mild_sym' : 'pain_sym', { s: PC.symptomName(answers.q3Symptom, PC.getLang()) });
     var parts = [t('med_' + answers.q1), t('meal_' + answers.q2), pain];
     if (answers.emergency) parts.push(t('flag_emergency'));
     return parts.join('; ');
